@@ -85,12 +85,31 @@ The folder name must stay `hairline-theme` — Pelican requires it to match the 
 > Plugin installs run in the background, so give it a few seconds. If nothing happens,
 > check that your queue worker is running.
 
+## Turning it on
+
+Installing the plugin does not change how the panel looks. Hairline is a **switchable
+theme**: it applies only for people it is selected for.
+
+- **For everyone** — on the plugin list, use the theme's *Set as default* action (or set
+  `FILAMENT_DEFAULT_THEME=hairline-theme` in the panel's environment). Add
+  `FILAMENT_FORCE_THEME=true` to remove the per-user choice.
+- **For yourself** — pick *Hairline* in the theme selector in the user menu or on your
+  profile.
+
+Anyone who picks another theme, or *No theme*, gets the stock panel back in full — colours,
+styles, server cards and the console overview table switch together.
+
+> Upgrading from 0.1.x: that version applied to everyone as soon as it was enabled. After
+> upgrading, set Hairline as the default theme to keep that behaviour.
+
 ## Requirements
 
-- Pelican Panel `v1.0.0-beta35` or newer
-- Tested on `v1.0.0-beta36` and `v1.0.0-rc.4`
+- Pelican Panel `v1.0.0-rc.3` or newer (the theme contract was introduced there). For
+  beta panels use Hairline `0.1.x`
+- Tested on `v1.0.0-rc.4`
 - The three overridden core views were last diffed against `v1.0.0-rc.4`
-- No build step, no Node.js — the theme ships plain CSS
+- Nothing to build yourself — the panel compiles the stylesheet when it installs or updates
+  the plugin
 
 ## Uninstall
 
@@ -102,12 +121,17 @@ Hairline never modifies core files.
 - **Webfont.** The theme loads *Pretendard Variable* from jsDelivr. The stock panel font
   has no Hangul glyphs, so Korean text falls back to a system font and looks unrelated to
   the Latin text. If your panel must not reach external CDNs, remove the `@import` at the
-  top of `resources/theme.css`; everything else still works.
+  top of `resources/css/theme.css`; everything else still works.
 - **Charts.** The CPU / memory / network charts on the console page keep their stock
   appearance. Chart.js is bundled inside an Alpine component with no global handle, so a
   theme cannot reach its options.
 - **Terminal font.** The theme sets the console terminal font from the panel's
   `--font-mono`. This takes precedence over the per-user *Console Font* profile setting.
+- **Docker and rebuilt containers.** The compiled stylesheet lives in the panel's
+  `public/build`, which is part of the container image. When the container is recreated
+  the compiled file is gone; Hairline then serves the same CSS inline, so nothing breaks —
+  it just is not cached by the browser. Reinstalling or updating the plugin compiles it
+  again.
 - **Three core views are replaced** (both server-card views and the health page) because
   their layout cannot be reached from CSS alone. A major panel upgrade may need these
   re-checked against the originals.

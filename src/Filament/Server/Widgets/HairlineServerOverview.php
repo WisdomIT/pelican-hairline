@@ -5,7 +5,6 @@ namespace WisdomIT\Hairline\Filament\Server\Widgets;
 use App\Enums\ContainerStatus;
 use App\Filament\Server\Widgets\ServerOverview;
 use App\Models\Server;
-use Carbon\CarbonInterface;
 use Filament\Facades\Filament;
 use Filament\Widgets\Widget;
 use Livewire\Attributes\On;
@@ -22,11 +21,10 @@ use Livewire\Attributes\On;
  *    그 패널에서 cache 를 읽으면 영원히 0 이다(rc.4 에서 실측: 표는 0 %, 숨겨진 코어 카드는
  *    실제 값).
  *
- *    그래서 두 방식으로 그린다 ({@see isLive()}):
- *      - 구 패널: 지금까지처럼 cache 를 읽고 1초마다 폴링한다.
- *      - rc 이후: 코어가 찾는 **같은 id** 를 우리 표의 칸에 달아 둔다. 코어 스크립트가
- *        `getElementById` 로 찾으므로 문서에서 먼저 나오는 쪽이 갱신된다 — 이 위젯은
- *        Top 자리라 숨겨진 코어 카드보다 앞이다. 폴링은 하지 않는다.
+ *    그래서 코어가 찾는 **같은 id** 를 우리 표의 칸에 달아 둔다. 코어 스크립트가
+ *    `getElementById` 로 찾으므로 문서에서 먼저 나오는 쪽이 갱신된다 — 이 위젯은 Top 자리라
+ *    숨겨진 코어 카드보다 앞이다. 폴링은 하지 않는다. (cache 를 읽던 구 패널용 경로는
+ *    최소 패널 버전을 rc.3 으로 올리면서 지웠다.)
  *
  *    ⚠ id 가 코어 카드와 겹친다(코어 카드는 CSS 로 숨겼을 뿐 DOM 에 있다). 의도한 것이다 —
  *      코어의 포맷·오프라인 처리·업타임을 그대로 받으려면 이쪽이 스크립트를 따로 두는 것보다
@@ -56,60 +54,25 @@ class HairlineServerOverview extends Widget
         $this->liveState = $state;
     }
 
-    /** 코어가 통계를 브라우저에서 채우는 패널인가 — 그 변경과 함께 생긴 상수로 가른다. */
-    private function isLive(): bool
-    {
-        return defined(ServerOverview::class . '::UNKNOWN');
-    }
-
     /** @return array<string, mixed> */
     protected function getViewData(): array
     {
         /** @var Server $server */
         $server = Filament::getTenant();
 
-        $address = $server->allocation?->display_address ?? $server->allocation?->address ?? '-';
-
-        if ($this->isLive()) {
-            $bytes = config('panel.use_binary_prefix') ? 1024 * 1024 : 1000 * 1000;
-
-            return [
-                'live' => true,
-                'name' => $server->name,
-                'status' => $server->condition->getLabel(),
-                'statusColor' => $this->statusColor($server),
-                'address' => $address,
-                'unknown' => ServerOverview::UNKNOWN,
-                // 코어 스크립트가 값 뒤에 그대로 붙인다(data-limit). 무제한이면 붙이지 않는다.
-                'cpuLimit' => $server->cpu > 0 ? ' / ' . format_number($server->cpu) . ' %' : '',
-                'memoryLimit' => $server->memory > 0 ? ' / ' . convert_bytes_to_readable($server->memory * $bytes) : '',
-                'diskLimit' => $server->disk > 0 ? ' / ' . convert_bytes_to_readable($server->disk * $bytes) : '',
-            ];
-        }
+        $bytes = config('panel.use_binary_prefix') ? 1024 * 1024 : 1000 * 1000;
 
         return [
-            'live' => false,
             'name' => $server->name,
-            'status' => $this->status($server),
+            'status' => $server->condition->getLabel(),
             'statusColor' => $this->statusColor($server),
-            'address' => $address,
-            'cpu' => $this->cpuUsage($server),
-            'memory' => $this->memoryUsage($server),
-            'disk' => $this->diskUsage($server),
+            'address' => $server->allocation?->display_address ?? '-',
+            'unknown' => ServerOverview::UNKNOWN,
+            // 코어 스크립트가 값 뒤에 그대로 붙인다(data-limit). 무제한이면 붙이지 않는다.
+            'cpuLimit' => $server->cpu > 0 ? ' / ' . format_number($server->cpu) . ' %' : '',
+            'memoryLimit' => $server->memory > 0 ? ' / ' . convert_bytes_to_readable($server->memory * $bytes) : '',
+            'diskLimit' => $server->disk > 0 ? ' / ' . convert_bytes_to_readable($server->disk * $bytes) : '',
         ];
-    }
-
-    private function status(Server $server): string
-    {
-        $status = $server->condition->getLabel();
-        $uptime = collect(cache()->get("servers.{$server->id}.uptime"))->last() ?? 0;
-
-        if ($uptime === 0) {
-            return $status;
-        }
-
-        return $status . ' · ' . now()->subMillis($uptime)
-            ->diffForHumans(syntax: CarbonInterface::DIFF_ABSOLUTE, short: true, parts: 2);
     }
 
     private function statusColor(Server $server): string
@@ -122,44 +85,5 @@ class HairlineServerOverview extends Widget
             $status->isOffline() => 'off',
             default => 'busy',
         };
-    }
-
-    private function cpuUsage(Server $server): string
-    {
-        if ($server->retrieveStatus()->isOffline()) {
-            return '-';
-        }
-
-        $data = collect(cache()->get("servers.{$server->id}.cpu_absolute"))->last(default: 0);
-
-        return format_number($data, maxPrecision: 2) . ' %'
-            . ($server->cpu > 0 ? ' / ' . format_number($server->cpu) . ' %' : '');
-    }
-
-    private function memoryUsage(Server $server): string
-    {
-        if ($server->retrieveStatus()->isOffline()) {
-            return '-';
-        }
-
-        $used = collect(cache()->get("servers.{$server->id}.memory_bytes"))->last(default: 0);
-        $total = $server->memory * (config('panel.use_binary_prefix') ? 1024 * 1024 : 1000 * 1000);
-
-        return convert_bytes_to_readable($used)
-            . ($server->memory > 0 ? ' / ' . convert_bytes_to_readable($total) : '');
-    }
-
-    private function diskUsage(Server $server): string
-    {
-        $disk = collect(cache()->get("servers.{$server->id}.disk_bytes"))->last(default: 0);
-
-        if ($disk === 0) {
-            return '-';
-        }
-
-        $total = $server->disk * (config('panel.use_binary_prefix') ? 1024 * 1024 : 1000 * 1000);
-
-        return convert_bytes_to_readable($disk)
-            . ($server->disk > 0 ? ' / ' . convert_bytes_to_readable($total) : '');
     }
 }

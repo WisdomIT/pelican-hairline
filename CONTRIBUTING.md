@@ -56,8 +56,19 @@ the story — it tells you which rule you are actually fighting, and at what spe
 
 Each of these cost real debugging time.
 
-- 🔴 **Plugin providers boot *before* core.** Registering colors directly in `boot()` gets
-  overwritten by `FilamentServiceProvider`. Defer with `$this->app->booted()`.
+- 🔴 **Colours, CSS and scripts go through `HasTheme`, not the provider.** The panel applies
+  them only for people the theme is active for. Anything registered globally in a provider
+  applies to everyone regardless of the theme selector.
+- 🔴 **`getId()` must equal the `id` in `plugin.json`.** The selector lists themes by the
+  `plugin.json` id and validates a choice with `$panel->hasPlugin($id)`; if they differ the
+  theme is listed but never applies.
+- 🔴 **Never return a Vite entry that may not be built.** The panel passes
+  `getThemeViteEntry()` straight to Vite, and a missing manifest entry throws on every page.
+  `public/build` does not survive a recreated container. `HairlinePlugin` checks the
+  manifest and falls back to an inline `<style>`.
+- 🔴 **Structure changes are gated per request.** View overrides and the console widget are
+  switched on in `ApplyStructure` (a persistent panel middleware) — persistent because the
+  server cards render in a Livewire update request, not the page request.
 - 🔴 **`class` is required in `plugin.json`** (the Filament Plugin contract). Without it the
   plugin errors with `Undefined array key "class"`. There is no `providers` key —
   `src/Providers/` is auto-discovered. `id` must equal the root folder name.
