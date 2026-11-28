@@ -99,8 +99,11 @@ theme**: it applies only for people it is selected for.
 Anyone who picks another theme, or *No theme*, gets the stock panel back in full — colours,
 styles, server cards and the console overview table switch together.
 
-> Upgrading from 0.1.x: that version applied to everyone as soon as it was enabled. After
-> upgrading, set Hairline as the default theme to keep that behaviour.
+> **Upgrading from 0.1.x.** That version applied to everyone as soon as it was enabled.
+> When you update through the panel, Hairline makes itself the default theme once, so the
+> panel looks the same before and after. It does this only if the plugin was enabled and
+> no default theme was set; it never overrides a default you chose. If you upgraded by
+> copying files instead, set the default theme yourself as described above.
 
 ## Requirements
 
