@@ -88,6 +88,8 @@ The folder name must stay `hairline-theme` — Pelican requires it to match the 
 ## Requirements
 
 - Pelican Panel `v1.0.0-beta35` or newer
+- Tested on `v1.0.0-beta36` and `v1.0.0-rc.4`
+- The three overridden core views were last diffed against `v1.0.0-rc.4`
 - No build step, no Node.js — the theme ships plain CSS
 
 ## Uninstall
