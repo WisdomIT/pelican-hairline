@@ -3,7 +3,7 @@
     "name": "Hairline",
     "author": "WisdomIT",
     "description": "Shadowless, hairline-bordered, high-density theme for Pelican.",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "panels": [
         "admin",
         "app",
@@ -15,5 +15,5 @@
     "panel_version": "^1.0.0-rc.3",
     "api_version": 1,
     "class": "HairlinePlugin",
-    "update_url": "https://raw.githubusercontent.com/WisdomIT/pelican-hairline/main/update.json"
+    "update_url": "https://hub.pelican.dev/plugins/hairline-theme/update.json"
 }
